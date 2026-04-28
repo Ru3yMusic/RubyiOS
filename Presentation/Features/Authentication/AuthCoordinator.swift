@@ -19,6 +19,15 @@ import SwiftUI
 /// - Pushed destinations (one per `AuthRoute` case):
 ///     - `.emailInput` → `EmailInputContainer`
 ///     - `.otpVerification(email:)` → `OTPVerificationContainer`
+///     - `.signIn` → `SignInContainer`
+///     - `.registerEmail` → `RegisterEmailContainer`
+///     - `.registerPassword(draft:)` → `RegisterPasswordContainer`
+///     - `.registerBirthdate(draft:)` → `RegisterBirthdateContainer`
+///     - `.registerGender(draft:)` → `RegisterGenderContainer`
+///     - `.registerName(draft:)` → `RegisterNameContainer`
+///     - `.artistPicker` → `ArtistPickerContainer`
+///     - `.onboardingComplete(selectedArtistIds:)` → `OnboardingCompleteContainer`
+///     - `.home(playerSeed:)` → `MainCoordinator` (root of the logged-in app)
 ///
 /// Adding a new screen is a 2-step change:
 ///   1) Add the case to `AuthRoute`
@@ -40,6 +49,42 @@ struct AuthCoordinator: View {
                         OTPVerificationContainer(
                             email: email,
                             navigationPath: $path
+                        )
+                    case .signIn:
+                        SignInContainer(navigationPath: $path)
+                    case .registerEmail:
+                        RegisterEmailContainer(navigationPath: $path)
+                    case .registerPassword(let draft):
+                        RegisterPasswordContainer(
+                            draft: draft,
+                            navigationPath: $path
+                        )
+                    case .registerBirthdate(let draft):
+                        RegisterBirthdateContainer(
+                            draft: draft,
+                            navigationPath: $path
+                        )
+                    case .registerGender(let draft):
+                        RegisterGenderContainer(
+                            draft: draft,
+                            navigationPath: $path
+                        )
+                    case .registerName(let draft):
+                        RegisterNameContainer(
+                            draft: draft,
+                            navigationPath: $path
+                        )
+                    case .artistPicker:
+                        ArtistPickerContainer(navigationPath: $path)
+                    case .onboardingComplete(let selectedArtistIds):
+                        OnboardingCompleteContainer(
+                            selectedArtistIds: selectedArtistIds,
+                            navigationPath: $path
+                        )
+                    case .home(let playerSeed):
+                        MainCoordinator(
+                            initialPlayerSeed: playerSeed,
+                            authNavigationPath: $path
                         )
                     }
                 }

@@ -15,8 +15,8 @@ import SwiftUI
 /// Usage:
 /// ```swift
 /// AuthFooterLinks(
-///     onSignInTap: { viewModel.goToSignIn() },
-///     onSignUpTap: { viewModel.goToSignUp() }
+///     onSignInTap: { /* push sign-in route */ },
+///     onSignUpTap: { /* push register flow */ }
 /// )
 /// ```
 struct AuthFooterLinks: View {

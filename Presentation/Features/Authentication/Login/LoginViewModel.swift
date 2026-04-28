@@ -25,6 +25,12 @@ final class LoginViewModel {
     /// Non-nil when an authentication error has occurred. Displayed to the user.
     var errorMessage: String? = nil
 
+    /// Flips to `true` once an authentication flow has succeeded.
+    /// The Container observes this to react (e.g. log, navigate to Home later).
+    /// Kept as a one-shot signal — not reset here, since this VM's lifetime is
+    /// the Welcome screen.
+    private(set) var isAuthenticated: Bool = false
+
     // MARK: - Dependencies
 
     private let loginWithGoogleUseCase: LoginWithGoogleUseCase
@@ -63,8 +69,8 @@ final class LoginViewModel {
 
         do {
             let session = try await loginWithGoogleUseCase.execute()
-            // TODO: Notificar al Container la sesión para navegar a Home
             _ = session
+            isAuthenticated = true
         } catch let authError as AuthError {
             errorMessage = authError.errorDescription
         } catch {
@@ -72,18 +78,6 @@ final class LoginViewModel {
         }
 
         isLoading = false
-    }
-
-    /// Navigates to the existing account sign-in flow.
-    func goToSignIn() {
-        // TODO: Implementar navegación a pantalla de inicio de sesión con contraseña
-        // cuando esa pantalla esté disponible.
-    }
-
-    /// Navigates to the account creation / registration flow.
-    func goToSignUp() {
-        // TODO: Implementar navegación a pantalla de creación de cuenta
-        // cuando esa pantalla esté disponible.
     }
 
     // MARK: - Helpers
