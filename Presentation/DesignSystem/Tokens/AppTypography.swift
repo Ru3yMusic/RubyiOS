@@ -35,6 +35,12 @@ enum AppTypography {
         .system(size: 24, weight: .semibold, design: .default)
     }
 
+    /// Hero title for the welcome screen — bold + italic.
+    /// Sized smaller than `titleLarge` so it can comfortably wrap to two lines.
+    static var welcomeHeroTitle: Font {
+        .system(size: 34, weight: .bold, design: .default).italic()
+    }
+
     // MARK: - Body
 
     /// Standard body text — used for descriptions and paragraphs.

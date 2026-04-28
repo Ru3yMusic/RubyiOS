@@ -3,119 +3,130 @@
 //
 // PRESENTATIONAL component in the Container/Presentational pattern.
 //
-// Responsibilities:
-//   - Renders the login screen UI using Design System components
-//   - Receives ALL data via parameters — no ViewModel reference
-//   - No @State except for pure UI-local state (animations, focus)
-//   - No business logic — just props-in, callbacks-out
+// In this iteration the Login screen acts as the visual entry point of the
+// app — what the web project calls the WelcomePage. It shows brand, hero
+// copy, a 3-CTA stack (Google / Iniciar sesión / Crear Cuenta) and a
+// background image slider with pagination dots.
 //
-// This view can be rendered in isolation for design previews and tests.
+// Responsibilities:
+//   - Renders the welcome screen UI using Design System components
+//   - Receives ALL data via parameters — no ViewModel reference
+//   - No business logic — props-in, callbacks-out
+//
+// The slider index and timer live in the Container; this view simply
+// renders whatever index it is told to render.
 
 import SwiftUI
 
-/// Presentational view for the RubyTune login screen.
+/// Presentational view for the RubyTune welcome / login screen.
 ///
-/// Purely declarative — all data flows IN as parameters and all
-/// user interactions flow OUT via callbacks. This view has no knowledge
-/// of `LoginViewModel`, `DependencyContainer`, or any use cases.
+/// Purely declarative — all data flows IN as parameters and all user
+/// interactions flow OUT via callbacks. Has no knowledge of `LoginViewModel`,
+/// `DependencyContainer`, the navigation path, or any timer.
 ///
-/// Layout (top to bottom):
-/// 1. Full-bleed background image with gradient overlay
-/// 2. Logo + app title + description (centered, upper-middle area)
-/// 3. Login action buttons block (Google + Email)
-/// 4. Footer links (Iniciar sesión | Crear cuenta)
+/// Layer order (bottom to top):
+/// 1. Vertical gradient (rose → maroon → black) per Figma spec
+/// 2. Low-opacity background image (driven by `currentSlideIndex`)
+/// 3. Content column: brand header / hero text / 3 CTAs / pagination dots
 struct LoginView: View {
 
     // MARK: - Props (all injected — no direct state)
 
-    /// `true` when a login request is in flight.
+    /// `true` when a sign-in request is in flight (currently only Google).
     let isLoading: Bool
 
     /// Non-nil when an error has occurred. The Container handles alert display.
     let errorMessage: String?
 
+    /// Asset catalog names used by the background slider.
+    /// Missing entries fall back to a transparent layer (gradient stays visible).
+    let backgroundAssetNames: [String]
+
+    /// Index of the slide currently being shown by the background slider.
+    /// Drives both the image and the active pagination dot.
+    let currentSlideIndex: Int
+
     /// Called when the user taps "Continuar con Google".
     let onGoogleTap: () -> Void
 
-    /// Called when the user taps "Continuar con correo electrónico".
-    let onEmailTap: () -> Void
-
-    /// Called when the user taps "Iniciar sesión" in the footer.
+    /// Called when the user taps "Iniciar sesión".
     let onSignInTap: () -> Void
 
-    /// Called when the user taps "Crear cuenta" in the footer.
-    let onSignUpTap: () -> Void
+    /// Called when the user taps "Crear Cuenta".
+    let onCreateAccountTap: () -> Void
+
+    /// Called when the user taps a pagination dot. Receives the dot index.
+    let onDotTap: (Int) -> Void
+
+    /// Called whenever the user taps anywhere on the screen (in addition to
+    /// any underlying control). The Container uses this to reset the slider
+    /// auto-advance timer so taps don't fight against the carousel.
+    let onScreenTap: () -> Void
 
     // MARK: - Body
 
     var body: some View {
         ZStack {
-            // MARK: Layer 1 — Background
-            backgroundLayer
+            // Layer 1 — Base gradient
+            backgroundGradient
 
-            // MARK: Layer 2 — Gradient Overlay
-            gradientOverlayLayer
+            // Layer 2 — Background image slider (low opacity)
+            BackgroundSlider(
+                assetNames: backgroundAssetNames,
+                currentIndex: currentSlideIndex
+            )
 
-            // MARK: Layer 3 — Content
+            // Layer 3 — Content column
             VStack(spacing: 0) {
+                brandHeader
+                    .padding(.top, AppSpacing.xxl)
+                    .accessibilitySortPriority(5)
+
                 Spacer()
 
-                // Logo + Title + Description block (~60% from top)
-                heroContentBlock
-                    .padding(.bottom, AppSpacing.xxl)
+                heroContent
+                    .padding(.horizontal, AppSpacing.screenHorizontal)
 
-                // Action buttons
-                LoginActionsBlock(
+                Spacer()
+
+                WelcomeActionsBlock(
                     isGoogleLoading: isLoading,
                     onGoogleTap: onGoogleTap,
-                    onEmailTap: onEmailTap
-                )
-
-                Spacer()
-                    .frame(height: AppSpacing.xl)
-
-                // Footer links
-                AuthFooterLinks(
                     onSignInTap: onSignInTap,
-                    onSignUpTap: onSignUpTap
+                    onCreateAccountTap: onCreateAccountTap
                 )
+                .accessibilitySortPriority(2)
+
+                PaginationDots(
+                    count: max(backgroundAssetNames.count, 1),
+                    currentIndex: currentSlideIndex,
+                    onDotTap: onDotTap
+                )
+                .padding(.top, AppSpacing.lg)
                 .padding(.bottom, AppSpacing.footerBottom)
+                .accessibilitySortPriority(1)
             }
         }
         .ignoresSafeArea()
+        // Reset the slider timer on any tap, without swallowing taps that
+        // belong to underlying buttons (simultaneousGesture lets both fire).
+        .simultaneousGesture(
+            TapGesture().onEnded { onScreenTap() }
+        )
     }
 
     // MARK: - Private Subviews
 
-    /// Full-bleed background: real image when available, dark gradient fallback otherwise.
-    @ViewBuilder
-    private var backgroundLayer: some View {
-        if UIImage(named: "loginBackground") != nil {
-            Image("loginBackground")
-                .resizable()
-                .scaledToFill()
-                .ignoresSafeArea()
-        } else {
-            // Fallback gradient while asset is not yet added.
-            LinearGradient(
-                colors: [
-                    Color.black.opacity(0.9),
-                    Color(red: 0.2, green: 0.05, blue: 0.1)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-        }
-    }
-
-    /// Dark gradient from transparent (top) to near-black (bottom).
-    /// Ensures text and buttons are legible over any background image.
-    private var gradientOverlayLayer: some View {
+    /// Vertical gradient that matches the Figma spec stops:
+    ///   0%  → #DA4B65
+    ///   36% → #370000
+    ///   93% → #000000
+    private var backgroundGradient: some View {
         LinearGradient(
-            colors: [
-                AppColors.overlayGradientStart,
-                AppColors.overlayGradientEnd
+            stops: [
+                Gradient.Stop(color: AppColors.welcomeGradientTop,    location: 0.00),
+                Gradient.Stop(color: AppColors.welcomeGradientMid,    location: 0.36),
+                Gradient.Stop(color: AppColors.welcomeGradientBottom, location: 0.93),
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -123,65 +134,82 @@ struct LoginView: View {
         .ignoresSafeArea()
     }
 
-    /// Logo, app name, and tagline description grouped together.
-    private var heroContentBlock: some View {
-        VStack(spacing: AppSpacing.md) {
-            // Logo
-            AppLogo(size: 80)
+    /// Top-of-screen brand mark: logo above the "RubyTune" wordmark.
+    private var brandHeader: some View {
+        VStack(spacing: AppSpacing.sm) {
+            AppLogo(size: 56)
 
-            // App name
             Text("RubyTune")
-                .font(AppTypography.titleLarge)
+                .font(AppTypography.titleMedium)
+                .foregroundStyle(AppColors.primaryText)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("RubyTune")
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Hero title + subtitle block, vertically centered between header and CTAs.
+    private var heroContent: some View {
+        VStack(spacing: AppSpacing.md) {
+            Text("Descubre las joyas\nde la música.")
+                .font(AppTypography.welcomeHeroTitle)
                 .foregroundStyle(AppColors.primaryText)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilitySortPriority(4)
 
-            // Tagline / description
-            Text("Descubrí, escuchá y sentí la música que te mueve. Millones de canciones a tu alcance.")
+            Text("Explora millones de canciones y encuentra tu ritmo.")
                 .font(AppTypography.bodyDescription)
-                .foregroundStyle(AppColors.primaryText.opacity(0.80))
+                .foregroundStyle(AppColors.primaryText.opacity(0.85))
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, AppSpacing.screenHorizontal)
-                // Note: TruncatedTextModifier is NOT applied here per design spec.
-                // This text is meant to be fully visible on all screen sizes.
+                .accessibilitySortPriority(3)
         }
     }
 }
 
 // MARK: - Previews
 
-#Preview("LoginView — Idle") {
+#Preview("LoginView — Idle (no assets)") {
     LoginView(
         isLoading: false,
         errorMessage: nil,
+        backgroundAssetNames: ["authBackground1", "authBackground2", "authBackground3"],
+        currentSlideIndex: 0,
         onGoogleTap: {},
-        onEmailTap: {},
         onSignInTap: {},
-        onSignUpTap: {}
+        onCreateAccountTap: {},
+        onDotTap: { _ in },
+        onScreenTap: {}
     )
     .preferredColorScheme(.dark)
 }
 
-#Preview("LoginView — Loading") {
+#Preview("LoginView — Google loading") {
     LoginView(
         isLoading: true,
         errorMessage: nil,
+        backgroundAssetNames: ["authBackground1", "authBackground2", "authBackground3"],
+        currentSlideIndex: 1,
         onGoogleTap: {},
-        onEmailTap: {},
         onSignInTap: {},
-        onSignUpTap: {}
+        onCreateAccountTap: {},
+        onDotTap: { _ in },
+        onScreenTap: {}
     )
     .preferredColorScheme(.dark)
 }
 
-#Preview("LoginView — Error State") {
+#Preview("LoginView — Last slide active") {
     LoginView(
         isLoading: false,
-        errorMessage: "Hubo un problema de conexión. Revisá tu internet y volvé a intentarlo.",
+        errorMessage: nil,
+        backgroundAssetNames: ["authBackground1", "authBackground2", "authBackground3"],
+        currentSlideIndex: 2,
         onGoogleTap: {},
-        onEmailTap: {},
         onSignInTap: {},
-        onSignUpTap: {}
+        onCreateAccountTap: {},
+        onDotTap: { _ in },
+        onScreenTap: {}
     )
     .preferredColorScheme(.dark)
 }

@@ -26,8 +26,50 @@ enum AuthRoute: Hashable {
     /// screen knows which address to verify against and display.
     case otpVerification(email: String)
 
-    // MARK: - Planned (not yet wired)
+    /// Email + password sign-in screen for users with an existing account.
+    /// Replaces the OTP entry path as the default "Iniciar sesión" target.
+    case signIn
 
-    // TODO: case signUpForm
-    // TODO: case passwordSignIn
+    // MARK: - Register Wizard
+    //
+    // Steps 2..5 carry the partially-filled `RegisterDraft` forward as an
+    // associated value. The draft accumulates the user's inputs across the
+    // wizard. Step 1 has no payload because it's the entry point — the
+    // container builds the initial draft on success and pushes step 2.
+
+    /// Step 1 of the multi-step register wizard — user enters their email.
+    case registerEmail
+
+    /// Step 2 — user creates a password.
+    case registerPassword(draft: RegisterDraft)
+
+    /// Step 3 — user picks their birthdate.
+    case registerBirthdate(draft: RegisterDraft)
+
+    /// Step 4 — user picks how they identify (gender).
+    case registerGender(draft: RegisterDraft)
+
+    /// Step 5 — user types their display name and accepts terms/privacy.
+    case registerName(draft: RegisterDraft)
+
+    // MARK: - Onboarding & Home (transitional)
+    //
+    // These routes live here temporarily so the post-register flow can be
+    // demonstrated end-to-end. Once a `RootCoordinator` / `MainCoordinator`
+    // exists, `home` (and likely the onboarding cases) move out of the auth
+    // graph — auth should not own logged-in destinations long-term.
+    //
+    // TODO: Move `.home` to `MainCoordinator` when the root coordinator exists.
+    // TODO: Consider giving onboarding its own coordinator (`OnboardingRoute`).
+
+    /// Onboarding step 1 — user picks 3+ artists they like.
+    case artistPicker
+
+    /// Onboarding step 2 — confirmation screen with "Escuchar ahora" / "Ahora no".
+    case onboardingComplete(selectedArtistIds: [String])
+
+    /// Final destination after onboarding. Receives a `PlayerSeed` so it knows
+    /// which song to surface and whether playback should be auto-started.
+    case home(playerSeed: PlayerSeed)
+
 }
