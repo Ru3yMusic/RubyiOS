@@ -13,5 +13,21 @@ struct MockAlbum: Identifiable, Hashable {
 
     /// Optional release year. `nil` means the field hasn't been seeded;
     /// Song Detail hides it from the meta row when missing.
-    let releaseYear: Int? = nil
+    let releaseYear: Int?
+
+    /// Memberwise initializer with `releaseYear` defaulted to `nil` so existing
+    /// call sites that don't set it keep working unchanged.
+    init(
+        id: String,
+        title: String,
+        artistId: String,
+        coverUrl: String,
+        releaseYear: Int? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.artistId = artistId
+        self.coverUrl = coverUrl
+        self.releaseYear = releaseYear
+    }
 }
